@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-License-Identifier: Apache-2.0
 """Optional Sigma-to-ECS rename for the libsigma backend.
 
 The backend applies this pipeline itself when ``ecs=True`` and the rule

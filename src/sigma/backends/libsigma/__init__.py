@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-License-Identifier: Apache-2.0
 """libsigma backend for pySigma.
 
 Discovered as ``sigma.backends.libsigma`` with identifier ``libsigma``.

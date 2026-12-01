@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-License-Identifier: Apache-2.0
 """Sigma correlation rules to libsigma ``rules.corr.json``.
 
 ``event_count``, ``value_count``, ``temporal``, ``temporal_ordered``, and the

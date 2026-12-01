@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-License-Identifier: Apache-2.0
 """Sigma logsource tokens to libsigma bucket keys.
 
 libsigma buckets a rule by ``event.category`` and by the raw product and

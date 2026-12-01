@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """libsigma-sigmac: --fields drops rules on unlisted fields, --placeholders fills |expand."""
 
 import json

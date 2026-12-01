@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-License-Identifier: Apache-2.0
 """Sigma-taxonomy to ECS field rename.
 
 SigmaHQ rules use the Sigma field names (``Image``, ``src_ip``, ``QueryName``).

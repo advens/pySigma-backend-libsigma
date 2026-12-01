@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-License-Identifier: Apache-2.0
 """pySigma front-end: compile Sigma rules to a libsigma ``.sigmac`` artifact.
 
 Sigma is the authoring language. This maps a parsed rule's boolean detection

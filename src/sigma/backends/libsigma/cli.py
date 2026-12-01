@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-License-Identifier: Apache-2.0
 """Write a ``.sigmac`` artifact and, when correlations compiled, ``rules.corr.json``.
 
 ``sigma convert`` prints text. The ``.sigmac`` artifact is binary, so the

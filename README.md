@@ -9,7 +9,7 @@ The matcher never parses YAML. This package writes two files:
 | `rules.sigmac` | One binary artifact for the whole collection. Format version 5, as specified in libsigma `src/docs/SIGMAC_FORMAT.md`. |
 | `rules.corr.json` | Correlation rules (`event_count`, `value_count`, `temporal`, `temporal_ordered`, the numeric aggregations, and the beaconing extension). Schema version 1, as loaded by libsigma `corr_format.h`. |
 
-License: LGPL-2.1-only, the same grant as pySigma (`License-Expression: LGPL-2.1-only`) and the SigmaHQ backends. This package subclasses `sigma.conversion.base.Backend`. libsigma stays Apache-2.0. The serializer is the reference emitter from libsigma (`src/reference/sigmac/format.py`); the copyright holder publishes this copy under LGPL-2.1-only with the backend. The copy in the libsigma repository stays Apache-2.0.
+License: Apache-2.0, the same as libsigma. This package subclasses `sigma.conversion.base.Backend` from pySigma, which is LGPL-2.1-only and is installed as a dependency, not shipped with this package. The serializer is the reference emitter from libsigma (`src/reference/sigmac/format.py`), under the same license as the copy in libsigma.
 
 ```
 pip install pySigma-backend-libsigma

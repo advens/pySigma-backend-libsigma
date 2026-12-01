@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-License-Identifier: Apache-2.0
 """Make pySigma importable when PyYAML has no libyaml C extension.
 
 pySigma subclasses ``yaml.CSafeLoader``.  That attribute exists only when

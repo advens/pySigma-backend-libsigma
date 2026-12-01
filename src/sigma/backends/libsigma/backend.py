@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: LGPL-2.1-only
+# SPDX-License-Identifier: Apache-2.0
 """pySigma backend: one Sigma collection to one libsigma ruleset.
 
 ``convert()`` returns the ``.sigmac`` bytes, or the correlation JSON when

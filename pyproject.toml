@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "pySigma backend that compiles Sigma rules to a libsigma .sigmac artifact"
 readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "LGPL-2.1-only"}
+license = {text = "Apache-2.0"}
 authors = [{name = "Jérémie Jourdin"}]
 keywords = ["sigma", "libsigma", "siem", "detection"]
 dependencies = ["pysigma>=1.3,<3"]

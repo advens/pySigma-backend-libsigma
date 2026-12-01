@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.1]
+
+PATCH: license change only. No `.sigmac` or `rules.corr.json` change,
+no change in what the backend compiles.
+
+- The package is now Apache-2.0, the same as libsigma. It was
+  LGPL-2.1-only. pySigma stays an LGPL-2.1 dependency that this
+  package imports and does not ship. See NOTICE.
+
 ## [0.2.0]
 
 MINOR: two `libsigma-sigmac` options. No `.sigmac` or `rules.corr.json`

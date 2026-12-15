@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Write a ``.sigmac`` artifact and, when correlations compiled, ``rules.corr.json``.
+"""Write a ``.sigmac`` artifact, and on request ``rules.corr.json`` and
+``rules.meta.json``.
 
 ``sigma convert`` prints text. The ``.sigmac`` artifact is binary, so the
 supported command for a file is this script.
@@ -17,7 +18,7 @@ import pathlib
 import sys
 from typing import Callable
 
-from .compiler import compile_directory, compile_rules
+from .compiler import compile_directory, compile_rules, sidecar_to_json
 from .correlation import correlations_to_json
 from .pipeline import unmapped_drop_reason
 
@@ -122,6 +123,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("-o", "--output", required=True, help="output .sigmac path")
     parser.add_argument("--corr", help="write rules.corr.json to this path")
     parser.add_argument(
+        "--meta",
+        help="write rules.meta.json (per-rule metadata keyed by rule id) to this path",
+    )
+    parser.add_argument(
         "--no-ecs",
         action="store_true",
         help="do not rename Sigma field names to ECS",
@@ -183,6 +188,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.corr:
         pathlib.Path(args.corr).write_text(
             correlations_to_json(result.correlations), encoding="utf-8",
+        )
+    if args.meta:
+        pathlib.Path(args.meta).write_text(
+            sidecar_to_json(result.sidecar), encoding="utf-8",
         )
     print(
         f"rules {len(result.sidecar)}  correlations {len(result.correlations)}  "

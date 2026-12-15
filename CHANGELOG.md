@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.3.0]
 
 MINOR: one optional `rules.corr.json` key. No `.sigmac` change.
 

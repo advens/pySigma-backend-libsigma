@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Compiler and backend behavior that is part of the public contract."""
 
+import json
 import struct
 
 import pytest
@@ -352,3 +353,94 @@ detection:
     assert res.errors == []
     assert res.dropped == []
     assert b"\\bHKTL\\b" in res.artifact
+
+
+_FOLD_BASE = """
+title: base
+name: base_login
+id: aaaaaaaa-0000-0000-0000-000000000020
+logsource: {category: authentication, service: sshd}
+detection:
+  sel:
+    User: root
+  condition: sel
+"""
+
+
+def _fold_corr(extra: str) -> "list[dict]":
+    yaml = _FOLD_BASE + """
+---
+title: failures per account
+name: failures_per_account
+correlation:
+  type: event_count
+  rules:
+    - base_login
+  group-by:
+    - User
+    - Computer
+  timespan: 10m
+  condition:
+    gte: 5
+""" + extra
+    res = compile_rules(yaml)
+    corr = json.loads(res.correlation_artifact)["correlations"] if res.correlations else []
+    return corr, res.dropped
+
+
+def test_group_by_ignore_case_marks_the_named_field():
+    corr, dropped = _fold_corr("group-by-ignore-case: [User]\n")
+    assert dropped == []
+    assert corr[0]["group_by"][0] == "user.name"
+    assert corr[0]["group_by_fold"] == ["ascii", "exact"]
+
+
+def test_group_by_ignore_case_true_marks_every_field():
+    corr, _ = _fold_corr("group-by-ignore-case: true\n")
+    assert corr[0]["group_by_fold"] == ["ascii", "ascii"]
+
+
+def test_group_by_ignore_case_absent_leaves_the_key_out():
+    corr, _ = _fold_corr("")
+    assert "group_by_fold" not in corr[0]
+    corr, _ = _fold_corr("group-by-ignore-case: []\n")
+    assert "group_by_fold" not in corr[0]
+
+
+def test_group_by_ignore_case_unknown_field_drops_the_correlation():
+    corr, dropped = _fold_corr("group-by-ignore-case: [TargetUserName]\n")
+    assert corr == []
+    assert "does not group by" in dropped[-1]["reason"]
+    corr, dropped = _fold_corr("group-by-ignore-case: {User: true}\n")
+    assert corr == []
+    assert "group-by-ignore-case must be" in dropped[-1]["reason"]
+
+
+def test_group_by_ignore_case_on_a_boolean_temporal_condition():
+    yaml = _FOLD_BASE + """
+---
+title: other
+name: other_login
+logsource: {category: authentication, service: sshd}
+detection:
+  sel:
+    User: admin
+  condition: sel
+---
+title: both in a window
+name: both_in_window
+correlation:
+  type: temporal
+  rules:
+    - base_login
+    - other_login
+  group-by:
+    - User
+  timespan: 10m
+  condition: base_login and other_login
+group-by-ignore-case: User
+"""
+    res = compile_rules(yaml)
+    corr = json.loads(res.correlation_artifact)["correlations"]
+    assert corr[0]["condition_rpn"]
+    assert corr[0]["group_by_fold"] == ["ascii"]

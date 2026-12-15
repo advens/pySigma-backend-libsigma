@@ -18,8 +18,9 @@ and passes the dicts to :func:`extract_beaconing_from_dict` and
 :func:`extract_temporal_cond_from_dict`.
 
 Each emitted correlation carries: ``id``/``title``, ``type``, the resolved
-``base_rule_ids`` (+ the human ``base_rule_names``), ``group_by`` fields,
-``timespan_s``, the threshold ``condition`` (op + count, and ``field`` for
+``base_rule_ids`` (+ the human ``base_rule_names``), ``group_by`` fields
+and the ones keyed without regard to ASCII case (``group_by_fold``, from the
+rule's top-level ``group-by-ignore-case``), ``timespan_s``, the threshold ``condition`` (op + count, and ``field`` for
 ``value_count``), the ordered base-rule sequence (``temporal_ordered``), the
 primary MITRE technique, and the Sigma ``level``.
 """
@@ -95,6 +96,41 @@ def _aliases_by_canonical(src) -> dict[str, dict[str, str]]:
     return out
 
 
+GROUP_BY_IGNORE_CASE = "group-by-ignore-case"
+
+
+def _group_by_fold(canonical: list[str], src) -> "tuple[Optional[list[str]], Optional[str]]":
+    """``group_by_fold`` for the artifact, from the rule's top-level
+    ``group-by-ignore-case``.
+
+    *src* is ``true`` (every group-by field), a field name, or a list of
+    them, spelled as the correlation's ``group-by`` writes them (before
+    aliases and the ECS rename). The result is parallel to ``group_by``:
+    ``"ascii"`` for a field libsigma lowercases (A-Z) before keying,
+    ``"exact"`` for the others. Returns ``(None, None)`` when no field folds,
+    and ``(None, reason)`` when *src* is malformed or names a field the
+    correlation does not group by.
+    """
+    if src is None or src is False:
+        return None, None
+    if src is True:
+        want = set(canonical)
+    else:
+        if isinstance(src, str):
+            src = [src]
+        if not isinstance(src, list) or not all(isinstance(f, str) for f in src):
+            return None, (f"{GROUP_BY_IGNORE_CASE} must be true, a group-by "
+                          f"field, or a list of them")
+        unknown = sorted(set(src) - set(canonical))
+        if unknown:
+            return None, (f"{GROUP_BY_IGNORE_CASE} names fields the correlation "
+                          f"does not group by: {unknown}")
+        want = set(src)
+    if not want:
+        return None, None
+    return ["ascii" if g in want else "exact" for g in canonical], None
+
+
 def _group_by_with_aliases(
     canonical: list[str], refs: list[str], aliases_src,
     *, map_fields: bool = True,
@@ -154,6 +190,9 @@ class CorrelationRule:
     # Per-base-rule group-by field names after |aliases| + ECS map. Parallel
     # to base_rule_ids. None => every base rule uses group_by.
     alias_group_by: Optional[list] = None
+    # Parallel to group_by: "ascii" folds A-Z before keying, "exact" does not.
+    # None => every field exact (the key is left out of the artifact).
+    group_by_fold: Optional[list] = None
 
     def to_json_obj(self) -> dict:
         obj = {
@@ -182,6 +221,8 @@ class CorrelationRule:
             obj["condition"]["percentile"] = self.value_percentile
         if self.alias_group_by:
             obj["alias_group_by"] = self.alias_group_by
+        if self.group_by_fold:
+            obj["group_by_fold"] = self.group_by_fold
         return obj
 
 
@@ -282,6 +323,10 @@ def extract_correlation(rule, name_to_rid: dict[str, int],
             return drop(
                 f"taxonomy ecs but unknown ECS group-by {unknown}"
             )
+    custom = getattr(rule, "custom_attributes", None) or {}
+    group_by_fold, err = _group_by_fold(group_by_raw, custom.get(GROUP_BY_IGNORE_CASE))
+    if err:
+        return drop(err)
 
     timespan = getattr(rule, "timespan", None)
     timespan_s = int(getattr(timespan, "seconds", 0) or 0)
@@ -397,6 +442,7 @@ def extract_correlation(rule, name_to_rid: dict[str, int],
         condition_rpn=condition_rpn,
         value_percentile=value_percentile,
         alias_group_by=alias_group_by,
+        group_by_fold=group_by_fold,
     ), None
 
 
@@ -531,6 +577,9 @@ def extract_beaconing_from_dict(doc: dict, name_to_rid: "dict[str, int]",
             return drop(
                 f"taxonomy ecs but unknown ECS group-by {unknown}"
             )
+    group_by_fold, err = _group_by_fold(group_by_raw, doc.get(GROUP_BY_IGNORE_CASE))
+    if err:
+        return drop(err)
 
     timespan_s = _parse_timespan_str(corr.get("timespan"))
     if timespan_s <= 0:
@@ -590,6 +639,7 @@ def extract_beaconing_from_dict(doc: dict, name_to_rid: "dict[str, int]",
         beacon_cv_permille=beacon_cv_permille,
         beacon_n_buckets=beacon_n_buckets,
         alias_group_by=alias_group_by,
+        group_by_fold=group_by_fold,
     ), None
 
 
@@ -643,6 +693,9 @@ def extract_temporal_cond_from_dict(doc: dict, name_to_rid: "dict[str, int]"):
     group_by, alias_group_by = _group_by_with_aliases(
         group_by_raw, refs, corr.get("aliases"),
     )
+    group_by_fold, err = _group_by_fold(group_by_raw, doc.get(GROUP_BY_IGNORE_CASE))
+    if err:
+        return drop(err)
     timespan_s = _parse_timespan_str(corr.get("timespan"))
     if timespan_s <= 0:
         return drop("temporal with missing or non-positive timespan")
@@ -664,6 +717,7 @@ def extract_temporal_cond_from_dict(doc: dict, name_to_rid: "dict[str, int]"):
         mitre=mitre, level=level,
         condition_rpn=rpn,
         alias_group_by=alias_group_by,
+        group_by_fold=group_by_fold,
     ), None
 
 

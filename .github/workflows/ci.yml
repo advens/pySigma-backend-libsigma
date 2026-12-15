@@ -66,7 +66,7 @@ jobs:
   libsigma-load:
     runs-on: ubuntu-latest
     env:
-      LIBSIGMA_REF: 4.2.0
+      LIBSIGMA_REF: 5.0.0
       SIGMAHQ_COMMIT: 19aee0af973becc96465791d9401272ca2841bf1 # r2026-07-01
     steps:
       - uses: actions/checkout@v4

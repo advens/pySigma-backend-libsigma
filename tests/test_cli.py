@@ -158,3 +158,62 @@ def test_bad_input_file_exits_2(tmp_path, capsys):
     assert not out.exists()
     missing = tmp_path / "absent.yml"
     assert main([str(rules), "-o", str(out), "--placeholders", str(missing)]) == 2
+
+
+MITRE_RULE = """
+title: brute force
+id: 6f1c1d4e-0000-4000-8000-000000000005
+status: stable
+level: high
+tags:
+    - attack.credential-access
+    - attack.t1110.001
+    - attack.t1078
+logsource:
+    product: linux
+    service: sshd
+detection:
+    sel:
+        event.outcome: failure
+    condition: sel
+"""
+
+
+def _artifact_rule_ids(blob: bytes) -> list[int]:
+    """Rule ids from the .sigmac rule table (header: magic, version, size,
+    then count/offset pairs; rules are the sixth pair, 32 bytes each)."""
+    n_rules, off_rules = struct.unpack_from("<2I", blob, 16 + 10 * 4)
+    return [struct.unpack_from("<I", blob, off_rules + i * 32)[0] for i in range(n_rules)]
+
+
+def test_meta_keys_are_the_artifact_rule_ids(tmp_path, capsys):
+    rules = _rules_dir(tmp_path, SSH_RULE, PROC_RULE, LABEL_RULE, MITRE_RULE)
+    fields = _write(tmp_path, "fields.txt", "event.outcome\nsource.ip\nlabels.*\n")
+    out = tmp_path / "out.sigmac"
+    meta = tmp_path / "rules.meta.json"
+    assert main([str(rules), "-o", str(out), "--fields", str(fields), "--meta", str(meta)]) == 0
+    counts, _ = _summary(capsys)
+    assert counts["dropped"] == 1  # shell spawn reads process.executable
+
+    doc = json.loads(meta.read_text(encoding="utf-8"))
+    assert doc["version"] == 1
+    ids = _artifact_rule_ids(out.read_bytes())
+    assert len(ids) == counts["rules"] == 3
+    assert sorted(doc["rules"]) == sorted(str(i) for i in ids)
+    by_uuid = {v["uuid"]: v for v in doc["rules"].values()}
+    assert "6f1c1d4e-0000-4000-8000-000000000002" not in by_uuid
+    brute = by_uuid["6f1c1d4e-0000-4000-8000-000000000005"]
+    assert brute["title"] == "brute force"
+    assert brute["level"] == "high"
+    assert brute["mitre"] == "T1110.001"
+    assert "T1078" in brute["mitre_all"]
+    assert brute["status"] == "stable"
+    assert set(brute) == {"uuid", "title", "level", "mitre", "mitre_all", "status", "verdict"}
+
+
+def test_meta_is_written_only_on_request(tmp_path, capsys):
+    rules = _rules_dir(tmp_path, SSH_RULE)
+    out = tmp_path / "out.sigmac"
+    assert main([str(rules), "-o", str(out)]) == 0
+    assert not (tmp_path / "rules.meta.json").exists()
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["out.sigmac", "rules"]

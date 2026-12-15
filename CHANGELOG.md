@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+MINOR: one new output file. No `.sigmac` or `rules.corr.json` change.
+
+- `libsigma-sigmac --meta PATH` writes `rules.meta.json`:
+  `{"version": 1, "rules": {"<rule id>": {uuid, title, level, mitre,
+  mitre_all, status, verdict}}}`, keyed by the rule id the `.sigmac`
+  carries and mmsigma writes as `sigma.rules[].id`. `CompileResult`
+  exposes the same text as `meta_artifact`, and `sidecar_to_json`
+  serialises a sidecar.
+
 ## [0.3.0]
 
 MINOR: one optional `rules.corr.json` key. No `.sigmac` change.

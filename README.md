@@ -2,18 +2,19 @@
 
 pySigma backend that compiles Sigma YAML to a [libsigma](https://github.com/advens/libsigma) ruleset.
 
-The matcher never parses YAML. This package writes two files:
+The matcher never parses YAML. This package writes these files:
 
 | File | What it is |
 |------|------------|
 | `rules.sigmac` | One binary artifact for the whole collection. Format version 5, as specified in libsigma `src/docs/SIGMAC_FORMAT.md`. |
 | `rules.corr.json` | Correlation rules (`event_count`, `value_count`, `temporal`, `temporal_ordered`, the numeric aggregations, and the beaconing extension). Schema version 1, as loaded by libsigma `corr_format.h`. |
+| `rules.meta.json` | Per-rule metadata the matcher does not need: `{"version": 1, "rules": {"<rule id>": {uuid, title, level, mitre, mitre_all, status, verdict}}}`. The key is the rule id in the `.sigmac`, the id mmsigma writes in `sigma.rules[].id`. |
 
 License: Apache-2.0, the same as libsigma. This package subclasses `sigma.conversion.base.Backend` from pySigma, which is LGPL-2.1-only and is installed as a dependency, not shipped with this package. The serializer is the reference emitter from libsigma (`src/reference/sigmac/format.py`), under the same license as the copy in libsigma.
 
 ```
 pip install pySigma-backend-libsigma
-libsigma-sigmac rules/ -o rules.sigmac --corr rules.corr.json
+libsigma-sigmac rules/ -o rules.sigmac --corr rules.corr.json --meta rules.meta.json
 ```
 
 `--fields fields.txt` lists the event fields a deployment produces, one per line, after the ECS rename. `#` starts a comment, and `labels.*` accepts any field under `labels.`. A rule that reads any other field is dropped with a reason, and a correlation can group only by a listed field. `--placeholders values.yml` maps `|expand` placeholder names to a string or a list. A placeholder with no value is an error on that rule.

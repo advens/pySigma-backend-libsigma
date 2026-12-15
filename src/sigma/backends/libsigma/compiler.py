@@ -922,6 +922,31 @@ class CompileResult:
         """The sibling ``rules.corr.json`` artifact (Gate D), as a JSON string."""
         return correlations_to_json(self.correlations)
 
+    @property
+    def meta_artifact(self) -> str:
+        """The sibling ``rules.meta.json`` artifact, as a JSON string."""
+        return sidecar_to_json(self.sidecar)
+
+
+META_VERSION = 1
+
+
+def sidecar_to_json(sidecar: dict) -> str:
+    """Serialise the per-rule sidecar to ``rules.meta.json``.
+
+    ``{"version": 1, "rules": {"<rule id>": {uuid, title, level, mitre,
+    mitre_all, status, verdict}}}``. The key is the rule id the ``.sigmac``
+    carries, which mmsigma writes as ``sigma.rules[].id``; JSON object keys
+    are strings, so it is the decimal id. Rules are in id order.
+    """
+    import json
+
+    return json.dumps(
+        {"version": META_VERSION,
+         "rules": {str(rid): sidecar[rid] for rid in sorted(sidecar)}},
+        indent=2, sort_keys=False,
+    )
+
 
 def _glob_to_regex(glob: str) -> str:
     """Anchored ERE from a Sigma wildcard string with internal * / ?."""

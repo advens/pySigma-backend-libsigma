@@ -73,6 +73,19 @@ Standard correlation documents are parsed by pySigma. Two shapes are peeled out 
 
 A correlation whose base rule did not compile is listed in `CompileResult.dropped` with a reason.
 
+A correlation compares group-by values byte for byte. To group `JDOE` and `jdoe` together, list the fields in a top-level `group-by-ignore-case` (a field, a list, or `true` for every group-by field), spelled as `group-by` writes them:
+
+```yaml
+correlation:
+  type: temporal_ordered
+  rules: [edr_alert, lateral_logon]
+  group-by: [User]
+  timespan: 30m
+group-by-ignore-case: [User]
+```
+
+The correlation then carries `group_by_fold`, parallel to `group_by`: `"ascii"` for a field libsigma lowercases (A-Z only) before keying, `"exact"` for the others. A name that is not in `group-by` drops the correlation. `group_by_fold` needs libsigma 5.0.0 or later.
+
 ## Development
 
 ```

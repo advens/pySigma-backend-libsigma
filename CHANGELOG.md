@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+MINOR: one optional `rules.corr.json` key. No `.sigmac` change.
+
+- A top-level `group-by-ignore-case` on a correlation (a group-by field,
+  a list of them, or `true`) emits `group_by_fold`, parallel to
+  `group_by`, with `"ascii"` for the listed fields and `"exact"` for the
+  others. libsigma then keys those fields without regard to ASCII case.
+  A name that is not in `group-by` drops the correlation with a reason.
+  Without the key nothing changes in the artifact. `group_by_fold` needs
+  libsigma 5.0.0.
+
 ## [0.2.1]
 
 PATCH: license change only. No `.sigmac` or `rules.corr.json` change,

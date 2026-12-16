@@ -355,6 +355,34 @@ detection:
     assert b"\\bHKTL\\b" in res.artifact
 
 
+@pytest.mark.parametrize(
+    "value, op, operand",
+    [
+        ("'/tn \\*'", "CONTAINS", "/tn *"),
+        (r"'\\\\\?\\GLOBALROOT'", "CONTAINS", r"\\?\GLOBALROOT"),
+        ("'a*b'", "RE", "^.*a.*b.*$"),
+        ("'a?b'", "RE", "^.*a.b.*$"),
+        ("'a\\*b*c'", "RE", "^.*a\\*b.*c.*$"),
+    ],
+)
+def test_escaped_wildcard_is_a_literal_character(value, op, operand):
+    """An escaped * or ? is the character itself, not a backslash and a wildcard."""
+    from sigma.backends.libsigma.compiler import _string_op, Op
+
+    rule = SigmaCollection.from_yaml(f"""
+title: Escaped wildcard
+id: aaaaaaaa-0000-0000-0000-000000000005
+logsource:
+  product: windows
+detection:
+  sel:
+    CommandLine|contains: {value}
+  condition: sel
+""").rules[0]
+    item = rule.detection.detections["sel"].detection_items[0]
+    assert _string_op(item.value[0]) == (getattr(Op, op), operand)
+
+
 _FOLD_BASE = """
 title: base
 name: base_login

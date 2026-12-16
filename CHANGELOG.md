@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.0]
 
 MINOR: one new output file. No `.sigmac` or `rules.corr.json` change.
 

@@ -55,6 +55,7 @@ from sigma.conditions import (
 from types import SimpleNamespace
 
 from sigma.types import (
+    SpecialChars,
     SigmaString,
     SigmaNumber,
     SigmaCIDRExpression,
@@ -948,28 +949,45 @@ def sidecar_to_json(sidecar: dict) -> str:
     )
 
 
-def _glob_to_regex(glob: str) -> str:
-    """Anchored ERE from a Sigma wildcard string with internal * / ?."""
-    out = ["^"]
-    for ch in glob:
-        if ch == "*":
+def _wildcard_regex(parts, anchored: bool) -> str:
+    """ERE from the parts of a SigmaString: the * and ? wildcards become .* and
+    ., every other character matches itself, an escaped \\* or \\? included.
+
+    The parts come from SigmaString.s, where a wildcard is a SpecialChars and
+    text is a str. The plain form would show an escaped wildcard as a
+    backslash and a wildcard.
+    """
+    out = ["^"] if anchored else []
+    for part in parts:
+        if part is SpecialChars.WILDCARD_MULTI:
             out.append(".*")
-        elif ch == "?":
+        elif part is SpecialChars.WILDCARD_SINGLE:
             out.append(".")
         else:
-            out.append(_re.escape(ch))
-    out.append("$")
+            out.append(_re.escape(str(part)))
+    if anchored:
+        out.append("$")
     return "".join(out)
+
+
+def _glob_to_regex(val: SigmaString) -> str:
+    """Anchored ERE from a Sigma wildcard string with internal * / ?."""
+    return _wildcard_regex(val.s, anchored=True)
+
+
+def _is_wildcard(part) -> bool:
+    return part is SpecialChars.WILDCARD_MULTI or part is SpecialChars.WILDCARD_SINGLE
 
 
 def _string_op(val: SigmaString):
     """Map a (possibly wildcarded) SigmaString to (op, literal)."""
-    plain = val.to_plain()
-    lead = plain.startswith("*")
-    trail = plain.endswith("*")
-    core = plain[(1 if lead else 0):(len(plain) - 1 if trail else len(plain))]
-    if "*" in core or "?" in core:
-        return Op.RE, _glob_to_regex(plain)
+    parts = list(val.s)
+    lead = bool(parts) and parts[0] is SpecialChars.WILDCARD_MULTI
+    trail = bool(parts) and parts[-1] is SpecialChars.WILDCARD_MULTI
+    core = parts[(1 if lead else 0):(len(parts) - 1 if trail else len(parts))]
+    if any(_is_wildcard(part) for part in core):
+        return Op.RE, _glob_to_regex(val)
+    core = "".join(str(part) for part in core)
     if lead and trail:
         return Op.CONTAINS, core
     if lead:
@@ -985,23 +1003,6 @@ def _string_op(val: SigmaString):
 EVENT_ORIGINAL = "event.original"
 
 
-def _glob_to_regex_search(glob: str) -> str:
-    """UNANCHORED ERE from a Sigma wildcard string (substring search, no ^...$).
-
-    Used for keyword values with an internal wildcard, where the semantic is
-    "this pattern occurs somewhere in the raw line", not "the whole line matches".
-    """
-    out = []
-    for ch in glob:
-        if ch == "*":
-            out.append(".*")
-        elif ch == "?":
-            out.append(".")
-        else:
-            out.append(_re.escape(ch))
-    return "".join(out)
-
-
 def _keyword_op(val: SigmaString):
     """Map a keyword SigmaString to (op, operand) with SUBSTRING semantics.
 
@@ -1009,11 +1010,14 @@ def _keyword_op(val: SigmaString):
     EQ) and an internal-wildcard value is an unanchored regex. Leading/trailing
     `*` are redundant for a substring search and are stripped.
     """
-    plain = val.to_plain()
-    core = plain.strip("*")
-    if "*" in core or "?" in core:
-        return Op.RE, _glob_to_regex_search(core)
-    return Op.CONTAINS, core
+    parts = list(val.s)
+    while parts and parts[0] is SpecialChars.WILDCARD_MULTI:
+        parts.pop(0)
+    while parts and parts[-1] is SpecialChars.WILDCARD_MULTI:
+        parts.pop()
+    if any(_is_wildcard(part) for part in parts):
+        return Op.RE, _wildcard_regex(parts, anchored=False)
+    return Op.CONTAINS, "".join(str(part) for part in parts)
 
 
 def _emit_keyword(b: SigmaDbBuilder, val) -> None:
@@ -1342,7 +1346,7 @@ def _value_needle(field, val) -> "str | None":
     if op not in _PREFILTER_STR_OPS:
         # Internal-wildcard SigmaString -> Op.RE: extract an anchor from the same
         # anchored ERE the matcher will regexec (sound, often a fixed core token).
-        return _regex_anchor(_glob_to_regex(val.to_plain()))
+        return _regex_anchor(_glob_to_regex(val))
     # Strip YAML padding (`' -enc'`). A value that IS only whitespace
     # (SigmaHQ "Space After Filename": endswith `' '`) becomes empty and
     # stays always-verify: Teddy keys 2-3 bytes, and a space on
@@ -1406,7 +1410,7 @@ def _leaf_cnf(field, val) -> "list[frozenset[tuple]]":
     if isinstance(val, SigmaString):
         op, _lit = _string_op(val)
         if op is Op.RE:
-            clauses = _regex_cnf(_glob_to_regex(val.to_plain()))
+            clauses = _regex_cnf(_glob_to_regex(val))
             if clauses:
                 return [frozenset({("s", field, n) for n in clause}) for clause in clauses]
             return []

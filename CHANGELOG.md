@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+PATCH: a compile fix. The `.sigmac` changes only for a rule whose value
+escapes a wildcard.
+
+- An escaped `\*` or `\?` in a string value is now the character itself.
+  The backend rebuilt values from their plain form, which shows an escaped
+  wildcard as a backslash followed by a wildcard, so `'/tn \*'` compiled to
+  a regexp for a backslash followed by anything. Such a rule missed the
+  events it describes, and a `\?` value also matched a backslash followed
+  by any character.
+
 ## [0.4.0]
 
 MINOR: one new output file. No `.sigmac` or `rules.corr.json` change.

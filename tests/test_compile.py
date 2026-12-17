@@ -312,6 +312,64 @@ detection:
     assert "edge" in res.errors[0]["error"]
 
 
+_BAD_MODIFIER = """
+title: Bad modifier
+id: aaaaaaaa-0000-0000-0000-000000000006
+logsource: {category: process_creation, product: windows}
+detection:
+  sel:
+    Image|nosuchmodifier: 'x.exe'
+  condition: sel
+"""
+
+# A negative lookahead: PCRE syntax that pySigma 2 refuses (it validates
+# |re values with RE2). pySigma 1 accepts it.
+_LOOKAHEAD = """
+title: Lookahead
+id: aaaaaaaa-0000-0000-0000-000000000007
+logsource: {category: process_creation, product: windows}
+detection:
+  sel:
+    Image|re: '(?s)\\\\A(?:x\\\\.exe)(?!.)'
+  condition: sel
+"""
+
+
+def test_a_rule_pysigma_refuses_does_not_abort_the_batch():
+    res = compile_rules(_PROCESS + "---\n" + _BAD_MODIFIER)
+    assert len(res.sidecar) == 1
+    assert next(iter(res.sidecar.values()))["title"] == "Encoded PowerShell"
+    assert len(res.errors) == 1
+    assert res.errors[0]["title"] == "Bad modifier"
+    assert res.errors[0]["uuid"] == "aaaaaaaa-0000-0000-0000-000000000006"
+    assert "nosuchmodifier" in res.errors[0]["error"]
+
+
+def test_a_regexp_pysigma_refuses_does_not_abort_the_batch():
+    from sigma.exceptions import SigmaRegularExpressionError
+    from sigma.types import SigmaRegularExpression
+
+    try:
+        SigmaRegularExpression("(?!.)")
+    except SigmaRegularExpressionError:
+        pass
+    else:
+        pytest.skip("this pySigma accepts a lookahead")
+    res = compile_rules(_PROCESS + "---\n" + _LOOKAHEAD)
+    assert len(res.sidecar) == 1
+    assert [e["title"] for e in res.errors] == ["Lookahead"]
+    assert "SigmaRegularExpressionError" in res.errors[0]["error"]
+
+
+def test_a_refused_rule_does_not_drop_its_file(tmp_path):
+    from sigma.backends.libsigma.compiler import compile_directory
+
+    (tmp_path / "pack.yml").write_text(_PROCESS + "---\n" + _BAD_MODIFIER, encoding="utf-8")
+    res = compile_directory(tmp_path)
+    assert len(res.sidecar) == 1
+    assert [e["title"] for e in res.errors] == ["Bad modifier"]
+
+
 def test_boolean_value_compiles_to_text_equality():
     """`Signed: true` is a SigmaBool. It used to drop the rule."""
     res = compile_rules("""

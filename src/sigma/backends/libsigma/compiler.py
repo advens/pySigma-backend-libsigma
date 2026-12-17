@@ -1565,7 +1565,7 @@ def compile_rules(source, *,
     elif isinstance(source, str) and not source.strip():
         coll = type("_EmptyColl", (), {"rules": []})()
     else:
-        coll = SigmaCollection.from_yaml(source)
+        coll = SigmaCollection.from_yaml(source, collect_errors=True)
 
     placeholders = _merge_placeholders(placeholders)
     b = SigmaDbBuilder()
@@ -1590,7 +1590,28 @@ def compile_rules(source, *,
     # empty CNF marks a rule that has no sound required literal -> always-verify.
     rule_cnf: dict[int, "list[frozenset[tuple]]"] = {}
 
+    # pySigma collects a parse error (a regexp its validator refuses, an
+    # unknown modifier) on the rule it belongs to, so one bad rule is recorded
+    # and skipped instead of aborting the batch. An error outside any rule
+    # (a document pySigma cannot read as a rule) is recorded on its own.
+    rule_errors: set[int] = set()
     for rule in coll.rules:
+        for exc in getattr(rule, "errors", None) or ():
+            rule_errors.add(id(exc))
+    for exc in getattr(coll, "errors", None) or ():
+        if id(exc) not in rule_errors:
+            errors.append({"title": None, "uuid": None,
+                           "error": f"{type(exc).__name__}: {exc}"})
+
+    for rule in coll.rules:
+        rule_errs = getattr(rule, "errors", None)
+        if rule_errs:
+            errors.append({
+                "title": getattr(rule, "title", None),
+                "uuid": str(rule.id) if getattr(rule, "id", None) else None,
+                "error": "; ".join(f"{type(e).__name__}: {e}" for e in rule_errs),
+            })
+            continue
         if SigmaCorrelationRule and isinstance(rule, SigmaCorrelationRule):
             corr_rules.append(rule)
             continue
@@ -1966,7 +1987,8 @@ def compile_directory(rules_dir, *extra_dirs, keep_deprecated: bool = False,
             # pass in compile_rules() owns correlation resolution (name_to_rid ->
             # compiled rid, with a graceful `dropped` record when a base rule did
             # not compile), so pySigma must NOT resolve here.
-            cols.append(SigmaCollection.from_yaml(text, resolve_references=False))
+            cols.append(SigmaCollection.from_yaml(text, resolve_references=False,
+                                                  collect_errors=True))
         except Exception as exc:  # malformed / unsupported rule file
             parse_errors.append({"title": f.name, "error": f"parse failed: {exc}"})
     if not cols:

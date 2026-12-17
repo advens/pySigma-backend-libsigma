@@ -136,7 +136,7 @@ def test_fields_drop_rules_on_unlisted_fields(tmp_path, capsys):
 def test_placeholders_fill_expand(tmp_path, capsys):
     rules = _rules_dir(tmp_path, EXPAND_RULE)
     out = tmp_path / "out.sigmac"
-    assert main([str(rules), "-o", str(out)]) == 0
+    assert main([str(rules), "-o", str(out)]) == 3
     counts, err = _summary(capsys)
     assert counts["rules"] == 0
     assert counts["errors"] == 1
@@ -217,3 +217,38 @@ def test_meta_is_written_only_on_request(tmp_path, capsys):
     assert main([str(rules), "-o", str(out)]) == 0
     assert not (tmp_path / "rules.meta.json").exists()
     assert sorted(p.name for p in tmp_path.iterdir()) == ["out.sigmac", "rules"]
+
+
+BAD_RULE = """
+title: refused rule
+id: 6f1c1d4e-0000-4000-8000-000000000009
+status: test
+logsource: {category: process_creation, product: windows}
+detection:
+  sel:
+    Image|nosuchmodifier: 'x.exe'
+  condition: sel
+"""
+
+
+def test_a_rule_not_compiled_fails_the_run_and_is_named(tmp_path, capsys):
+    rules = _rules_dir(tmp_path, SSH_RULE, BAD_RULE)
+    out = tmp_path / "out.sigmac"
+    assert main([str(rules), "-o", str(out)]) == 3
+    counts, err = _summary(capsys)
+    assert counts["rules"] == 1
+    assert counts["errors"] == 1
+    assert "error: refused rule (6f1c1d4e-0000-4000-8000-000000000009):" in err
+    assert "1 rule(s) not compiled" in err
+    assert struct.unpack_from("<I", out.read_bytes(), 0)[0] == MAGIC
+
+
+def test_allow_errors_accepts_a_rule_not_compiled(tmp_path, capsys):
+    rules = _rules_dir(tmp_path, SSH_RULE, BAD_RULE)
+    out = tmp_path / "out.sigmac"
+    assert main([str(rules), "-o", str(out), "--allow-errors"]) == 0
+    counts, err = _summary(capsys)
+    assert counts["errors"] == 1
+    assert "error: refused rule (6f1c1d4e-0000-4000-8000-000000000009):" in err
+    assert "not compiled" not in err
+

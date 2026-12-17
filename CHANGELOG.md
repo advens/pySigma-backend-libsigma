@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.1]
 
 PATCH: a compile fix. The `.sigmac` changes only for a rule whose value
 escapes a wildcard.

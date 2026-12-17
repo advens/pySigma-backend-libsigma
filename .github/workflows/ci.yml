@@ -98,7 +98,7 @@ jobs:
           mkdir -p "$out"
           hq="$RUNNER_TEMP/sigmahq"
           libsigma-sigmac "$hq/rules" "$hq/rules-emerging-threats" "$hq/rules-threat-hunting" \
-            -o "$out/sigmahq.sigmac" --corr "$out/sigmahq.corr.json"
+            -o "$out/sigmahq.sigmac" --corr "$out/sigmahq.corr.json" --allow-errors
           "$SIGMA_CLI" "$out/sigmahq.sigmac" < /dev/null
           libsigma-sigmac tests/fixtures/libsigma-load -o "$out/fixture.sigmac" --corr "$out/fixture.corr.json"
           "$SIGMA_CLI" "$out/fixture.sigmac" "$out/fixture.corr.json" < /dev/null

@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+MINOR: `libsigma-sigmac` exits 3 when a rule is not compiled. No `.sigmac`
+or `rules.corr.json` change for a batch whose rules all compile.
+
+- A rule pySigma refuses while parsing (a regexp its RE2 check rejects, an
+  unknown modifier) is now recorded in `errors` with its title and uuid and
+  skipped, like a rule outside the supported subset. Before, the exception
+  ended `compile_rules` and `libsigma-sigmac` for the whole batch, and
+  `compile_directory` dropped every rule of that file.
+- `libsigma-sigmac` lists each rule it could not compile with its title and
+  uuid, still writes its files, and exits 3 when there is at least one.
+  `--allow-errors` exits 0 instead. A dropped rule is not an error.
+
 ## [0.4.1]
 
 PATCH: a compile fix. The `.sigmac` changes only for a rule whose value

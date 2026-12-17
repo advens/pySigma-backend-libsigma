@@ -9,6 +9,13 @@ supported command for a file is this script.
 reads any other field is dropped with a reason, and a correlation may group
 only by a listed field. ``--placeholders`` supplies ``|expand`` values.
 Both files are optional. Without them every parsed rule compiles.
+
+A rule that cannot be compiled (pySigma refuses it, or it is outside the
+supported subset) is skipped and listed on stderr with its title and uuid.
+The outputs are still written, but the exit status is 3, so a build that
+publishes the artifact stops instead of shipping a set with a rule missing.
+``--allow-errors`` keeps the exit status at 0 for a corpus where skipped
+rules are expected. A dropped rule (status, ``--fields``) is not an error.
 """
 
 from __future__ import annotations
@@ -114,6 +121,10 @@ def field_gate(accepted: Callable[[str], bool]):
     return gate
 
 
+# Exit status when at least one rule could not be compiled.
+EXIT_RULE_ERRORS = 3
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="libsigma-sigmac",
@@ -139,6 +150,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--fields",
         help="file of produced field names; drop rules that read any other field",
+    )
+    parser.add_argument(
+        "--allow-errors",
+        action="store_true",
+        help="exit 0 even when a rule could not be compiled",
     )
     parser.add_argument(
         "--placeholders",
@@ -200,7 +216,16 @@ def main(argv: list[str] | None = None) -> int:
         file=sys.stderr,
     )
     for err in result.errors:
-        print(f"error: {err.get('title')}: {err.get('error')}", file=sys.stderr)
+        print(
+            f"error: {err.get('title')} ({err.get('uuid') or 'no uuid'}): {err.get('error')}",
+            file=sys.stderr,
+        )
+    if result.errors and not args.allow_errors:
+        print(
+            f"{len(result.errors)} rule(s) not compiled; pass --allow-errors to accept",
+            file=sys.stderr,
+        )
+        return EXIT_RULE_ERRORS
     return 0
 
 

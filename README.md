@@ -19,6 +19,8 @@ libsigma-sigmac rules/ -o rules.sigmac --corr rules.corr.json --meta rules.meta.
 
 `--fields fields.txt` lists the event fields a deployment produces, one per line, after the ECS rename. `#` starts a comment, and `labels.*` accepts any field under `labels.`. A rule that reads any other field is dropped with a reason, and a correlation can group only by a listed field. `--placeholders values.yml` maps `|expand` placeholder names to a string or a list. A placeholder with no value is an error on that rule.
 
+A rule that cannot be compiled (pySigma refuses it, or it is outside the supported subset) is skipped and listed on stderr with its title and uuid. The files are still written, but `libsigma-sigmac` exits 3, so a build that publishes them stops. `--allow-errors` exits 0 instead, for a corpus where skipped rules are expected. A dropped rule is not an error.
+
 From Python:
 
 ```python

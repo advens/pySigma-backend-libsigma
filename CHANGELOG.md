@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.0]
 
 MINOR: `libsigma-sigmac` exits 3 when a rule is not compiled. No `.sigmac`
 or `rules.corr.json` change for a batch whose rules all compile.
